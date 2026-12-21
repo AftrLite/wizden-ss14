@@ -35,12 +35,12 @@ public sealed partial class AdminVerbSystem
     private static readonly ProtoId<AntagSpecifierPrototype> LoneOpSpec = "LoneOp";
     private static readonly EntProtoId RevsRule = "Revolutionary";
     private static readonly ProtoId<AntagSpecifierPrototype> RevsSpec = "HeadRev";
-    private static readonly EntProtoId CosmicCultRule = "CosmicCult";
-    private static readonly ProtoId<AntagSpecifierPrototype> CosmicSpec = "CosmicCultist";
     private static readonly EntProtoId ThiefRule = "Thief";
     private static readonly ProtoId<AntagSpecifierPrototype> ThiefSpec = "Thief";
     private static readonly EntProtoId ChangelingRule = "Changeling";
     private static readonly ProtoId<AntagSpecifierPrototype> ChangelingSpec = "Changeling";
+    private static readonly EntProtoId CosmicCultRule = "CosmicCult";
+    private static readonly ProtoId<AntagSpecifierPrototype> CosmicSpec = "CosmicCultist";
     private static readonly EntProtoId ParadoxCloneRule = "ParadoxCloneSpawn";
     private static readonly EntProtoId WizardRule = "Wizard";
     private static readonly ProtoId<AntagSpecifierPrototype> WizardSpec = "Wizard";
@@ -184,6 +184,21 @@ public sealed partial class AdminVerbSystem
             Message = string.Join(": ", changelingName, Loc.GetString("admin-verb-make-changeling")),
         };
         args.Verbs.Add(changeling);
+
+        var cosmicCultistName = Loc.GetString("admin-verb-text-make-head-rev");
+        Verb cosmicCultist = new()
+        {
+            Text = headRevName,
+            Category = VerbCategory.Antag,
+            Icon = new SpriteSpecifier.Rsi(new("/Textures/Interface/Misc/job_icons.rsi"), "HeadRevolutionary"),
+            Act = () =>
+            {
+                _antag.ForceMakeAntag<RevolutionaryRuleComponent>(targetPlayer, RevsRule, RevsSpec);
+            },
+            Impact = LogImpact.High,
+            Message = string.Join(": ", headRevName, Loc.GetString("admin-verb-make-head-rev")),
+        };
+        args.Verbs.Add(headRev);
 
         // only humanoids can be cloned
         if (_humanoidQuery.HasComp(args.Target))

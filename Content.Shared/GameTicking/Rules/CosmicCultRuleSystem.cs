@@ -17,6 +17,7 @@ using System.Linq;
 using Content.Server.CosmicCult.Components;
 using Content.Shared.Actions;
 using Content.Shared.Antag;
+using Content.Shared.Audio;
 using Content.Shared.CCVar;
 using Content.Shared.Chat;
 using Content.Shared.Coordinates;
@@ -34,15 +35,20 @@ using Content.Shared.Station.Components;
 using Content.Shared.Station.Systems;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Configuration;
+using Robust.Shared.Utility;
 
 namespace Content.Shared.GameTicking.Rules;
 
-public sealed partial class CosmicCultRuleSystem : GameRuleSystem<CosmicCultRuleComponent>
+public abstract partial class CosmicCultRuleSystem : GameRuleSystem<CosmicCultRuleComponent>
 {
+    [Dependency] protected IGameTiming Timing = default!;
+
     [Dependency] private IConfigurationManager _config = default!; // TODO: COSMIC CULT - COMMENTED OUT FOR DEBUGGING. UNCOMMENT BEFORE MERGE.
-    [Dependency] private IGameTiming _timing = default!;
     [Dependency] private ISharedPlayerManager _playerMan = default!;
     [Dependency] private IPrototypeManager _protoMan = default!;
+
+    [Dependency] protected GlobalSoundSystem GlobalSound = default!;
+    [Dependency] protected MobStateSystem MobStateSys = default!;
 
     [Dependency] private SharedActionsSystem _actions = default!;
     [Dependency] private AntagSelectionSystem _antag = default!;
@@ -53,10 +59,7 @@ public sealed partial class CosmicCultRuleSystem : GameRuleSystem<CosmicCultRule
     [Dependency] private CosmicShiftSystem _cultShift = default!;
     // [Dependency] private EuiManager _euiMan = default!; // TODO: COSMIC CULT - EUI
     [Dependency] private EntityLookupSystem _lookup = default!;
-    [Dependency] private MobStateSystem _mobState = default!;
-    // [Dependency] private NavMapSystem _navMap = default!; // TODO: COSMIC CULT - NAVMAP
-    // [Dependency] private RoundEndSystem _roundEnd = default!; // TODO: COSMIC CULT - ROUNDEND
-    // [Dependency] private GlobalSoundSystem _sound = default!; // TODO: COSMIC CULT - SOUND
+    [Dependency] private NavMapSystem _navMap = default!;
     [Dependency] private SharedAppearanceSystem _appearance = default!;
     [Dependency] private SharedContainerSystem _container = default!;
     [Dependency] private SharedDoAfterSystem _doAfter = default!;
@@ -87,17 +90,17 @@ public sealed partial class CosmicCultRuleSystem : GameRuleSystem<CosmicCultRule
         _sawmill = IoCManager.Resolve<ILogManager>().GetSawmill("cosmiccult");
 
         // Subs.CVar(_config, CCVars.EmergencyShuttleAutoCallTime, value => _finaleTimeMax = TimeSpan.FromMinutes(value), true); // Round length scaling is derived from the CVAR for ShuttleAutoCallTime.
-        // TODO: COSMIC CULT - COMMENTED OUT FOR DEBUGGING. UNCOMMENT BEFORE MERGE.
+        // TODO: COSMIC CULT - DEBUG - COMMENTED OUT FOR DEBUGGING. UNCOMMENT BEFORE MERGE.
     }
 
     #region Starting Events
     protected override void Added(Entity<CosmicCultRuleComponent, GameRuleComponent> rule, ref GameRuleAddedEvent args)
     {
-        _random = SharedRandomExtensions.PredictedRandom(_timing, GetNetEntity(rule));
+        _random = SharedRandomExtensions.PredictedRandom(Timing, GetNetEntity(rule));
 
         TimeSpan time = TimeSpan.FromMinutes(5); // TODO COSMIC CULT - DEBUG
         // Subs.CVar(_config, CCVars.EmergencyShuttleAutoCallTime, value => time = TimeSpan.FromMinutes(value), true); // TODO COSMIC CULT - DEBUG
-        _finaleTimeMax = time + _timing.CurTime; // TODO COSMIC CULT - DEBUG
+        _finaleTimeMax = time + Timing.CurTime; // TODO COSMIC CULT - DEBUG
 
         // component.GoalsContainer = _goals.SpawnContainer("Cosmic Cult");
         // var ok = _goals.TryAddGoals(component.GoalsContainer.Value, component.Goals);
@@ -189,35 +192,32 @@ public sealed partial class CosmicCultRuleSystem : GameRuleSystem<CosmicCultRule
     #region Active Ticking
     protected override void ActiveTick(EntityUid uid, CosmicCultRuleComponent component, GameRuleComponent gameRule, float frameTime)
     {
-        if (component.RiftTimer is { } riftTimer && _timing.CurTime >= riftTimer)
+        if (component.RiftTimer is { } riftTimer && Timing.CurTime >= riftTimer)
         {
-            component.RiftTimer = _timing.CurTime + _random.Next(TimeSpan.FromSeconds(230), TimeSpan.FromSeconds(360)); // 3min50 to 6min between new rifts.
+            component.RiftTimer = Timing.CurTime + _random.Next(TimeSpan.FromSeconds(230), TimeSpan.FromSeconds(360)); // 3min50 to 6min between new rifts.
             SpawnRift(component.Station);
         }
 
-        if (component.StigmaTimer is { } stigmaTimer && _timing.CurTime >= stigmaTimer)
+        if (component.StigmaTimer is { } stigmaTimer && Timing.CurTime >= stigmaTimer)
         {
-            component.StigmaTimer = _timing.CurTime + _random.Next(TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(200)); // 2min to 3min 20sec between new stigma.
+            component.StigmaTimer = Timing.CurTime + _random.Next(TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(200)); // 2min to 3min 20sec between new stigma.
             SpawnStigma(component.Station);
         }
 
-        if (component.BreachTimer is { } breachTimer && _timing.CurTime >= breachTimer)
+        if (component.BreachTimer is { } breachTimer && Timing.CurTime >= breachTimer)
             DoBreach(uid, component);
 
-        if (component.CultWinTimer is { } winTimer && _timing.CurTime >= winTimer)
-            CultWin(uid, component);
-
-        if (component.FinaleTimer is { } finaleTimer && _timing.CurTime >= finaleTimer)
+        if (component.FinaleTimer is { } finaleTimer && Timing.CurTime >= finaleTimer)
             StartFinale(uid, component);
 
         // Just to make sure nobody gets stuck station-side, 5 seconds before the finale, we cancel all doAfters on cultists and strip their ability to Shift.
-        if (component.FinaleTimer is { } finaleSetup && !component.FinaleSetup && _timing.CurTime >= (finaleSetup - TimeSpan.FromSeconds(5)))
+        if (component.FinaleTimer is { } finaleSetup && !component.FinaleSetup && Timing.CurTime >= (finaleSetup - TimeSpan.FromSeconds(5)))
             FinaleSetup(uid, component);
 
-        if (component.Tier3Timer is { } tier3Timer && _timing.CurTime >= tier3Timer)
+        if (component.Tier3Timer is { } tier3Timer && Timing.CurTime >= tier3Timer)
             StartTier3(uid, component);
 
-        if (component.Tier2Timer is { } tier2Timer && _timing.CurTime >= tier2Timer)
+        if (component.Tier2Timer is { } tier2Timer && Timing.CurTime >= tier2Timer)
             StartTier2(uid, component);
     }
 
@@ -227,7 +227,7 @@ public sealed partial class CosmicCultRuleSystem : GameRuleSystem<CosmicCultRule
             component.BreachTimer = null;
         else
         {
-            component.BreachTimer = _timing.CurTime + TimeSpan.FromSeconds(20); // New station-side breach every 20 seconds until all breaches have been linked up.
+            component.BreachTimer = Timing.CurTime + TimeSpan.FromSeconds(20); // New station-side breach every 20 seconds until all breaches have been linked up.
             var stationBreach = _breach.StationBreach(_beaconSet);
             var cosmicBreach = _random.Pick(_breachSet);
 
@@ -238,25 +238,16 @@ public sealed partial class CosmicCultRuleSystem : GameRuleSystem<CosmicCultRule
                 _breachSet.Remove(cosmicBreach);
                 Spawn("CosmicBreachSpawnEffect", Transform(stationBreach.Value).Coordinates);
 
-                // var indicatedLocation = FormattedMessage.RemoveMarkupOrThrow(_navMap.GetNearestBeaconString((stationBreach.Value, Transform(stationBreach.Value)))); // TODO: COSMIC CULT - NAVMAP
-                // _chatSystem.DispatchStationAnnouncement(stationBreach.Value, Loc.GetString("cosmiccult-announce-breach-location", ("location", indicatedLocation)), null, false, null, Color.FromHex("#cae8e8"));
+                var indicatedLocation = FormattedMessage.RemoveMarkupOrThrow(_navMap.GetNearestBeaconString((stationBreach.Value, Transform(stationBreach.Value))));
+                _chatSystem.DispatchStationAnnouncement(stationBreach.Value, Loc.GetString("cosmiccult-announce-breach-location", ("location", indicatedLocation)), null, false, null, Color.FromHex("#cae8e8"));
             }
         }
     }
 
-    private void CultWin(EntityUid uid, CosmicCultRuleComponent component)
-    {
-        component.CultWinTimer = null;
-        component.CultWin = true;
-        AdjustCultObjectiveFinality(1);
-        // _sound.StopStationEventMusic(component.StationGrid, StationEventMusicType.CosmicCult);
-        // _roundEnd.EndRound();
-    }
-
     private void StartFinale(EntityUid uid, CosmicCultRuleComponent component)
     {
-        component.CultWinTimer = _timing.CurTime + TimeSpan.FromSeconds(364);
-        component.BreachTimer = _timing.CurTime + TimeSpan.FromSeconds(10);
+        component.CultWinTimer = Timing.CurTime + TimeSpan.FromSeconds(364);
+        component.BreachTimer = Timing.CurTime + TimeSpan.FromSeconds(10);
         component.FinaleTimer = null;
         component.StigmaTimer = null;
         component.RiftTimer = null;
@@ -320,7 +311,7 @@ public sealed partial class CosmicCultRuleSystem : GameRuleSystem<CosmicCultRule
                 _actions.RemoveAction(cultist, shiftComp.CosmicReturnActionActionEntity);
                 RemComp<CosmicShiftedComponent>(cultist);
             }
-            if (_mobState.IsAlive(cultist))
+            if (MobStateSys.IsAlive(cultist))
             {
                 var destination = _transform.GetMapCoordinates(_random.Pick(spawnPoints).Uid);
                 _cultShift.ShiftToDestination(cultist, destination);
@@ -328,7 +319,7 @@ public sealed partial class CosmicCultRuleSystem : GameRuleSystem<CosmicCultRule
         }
 
         var resolvedMusic = _audio.ResolveSound(component.FinaleMusic);
-        // _sound.DispatchStationEventMusic(component.StationGrid, resolvedMusic, StationEventMusicType.CosmicCult); // TODO: COSMIC CULT - SOUND
+        GlobalSound.DispatchStationEventMusic(component.StationGrid, resolvedMusic, StationEventMusicType.CosmicCult);
     }
 
     private void FinaleSetup(EntityUid uid, CosmicCultRuleComponent component)
@@ -350,7 +341,7 @@ public sealed partial class CosmicCultRuleSystem : GameRuleSystem<CosmicCultRule
     {
         comp.Tier = 3;
         comp.Tier3Timer = null;
-        comp.StigmaTimer = _timing.CurTime + _random.Next(TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(200));
+        comp.StigmaTimer = Timing.CurTime + _random.Next(TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(200));
 
         AdjustCultObjectiveFinality(1);
 
@@ -388,7 +379,7 @@ public sealed partial class CosmicCultRuleSystem : GameRuleSystem<CosmicCultRule
     {
         comp.Tier = 2;
         comp.Tier2Timer = null;
-        comp.RiftTimer = _timing.CurTime + _random.Next(TimeSpan.FromSeconds(230), TimeSpan.FromSeconds(360));
+        comp.RiftTimer = Timing.CurTime + _random.Next(TimeSpan.FromSeconds(230), TimeSpan.FromSeconds(360));
 
         AdjustCultObjectiveFinality(1);
 
@@ -427,35 +418,6 @@ public sealed partial class CosmicCultRuleSystem : GameRuleSystem<CosmicCultRule
     #endregion
 
     #region Round & Objectives
-
-    private bool CultistsAlive(CosmicCultRuleComponent cult)
-    {
-        foreach (var cultist in cult.Cultists)
-        {
-            if (_mobState.IsAlive(cultist))
-                return true;
-        }
-        return false;
-    }
-
-    [SubscribeLocalEvent]
-    private void OnMobStateChanged(Entity<CosmicCultistComponent> ent, ref MobStateChangedEvent args)
-    {
-        if (AssociatedGamerule(ent.Owner) is not { } cult || args.NewMobState is MobState.Alive || CultistsAlive(cult))
-            return;
-
-        // _sound.StopStationEventMusic(cult.Comp.StationGrid, StationEventMusicType.CosmicCult); // TODO: COSMIC CULT - SOUND
-        // _roundEnd.DoRoundEndBehavior(cult.Comp.RoundEndBehavior, cult.Comp.EvacShuttleTime, cult.Comp.RoundEndTextSender, cult.Comp.RoundEndTextShuttleCall, cult.Comp.RoundEndTextAnnouncement); // TODO: COSMIC CULT - ROUNDEND
-        cult.Comp.RoundEndBehavior = RoundEndBehavior.Nothing; // prevent this being called multiple times.
-        cult.Comp.CultWin = false;
-        cult.Comp.Tier2Timer = null;
-        cult.Comp.Tier3Timer = null;
-        cult.Comp.FinaleTimer = null;
-        cult.Comp.CultWinTimer = null;
-        cult.Comp.RiftTimer = null;
-        cult.Comp.StigmaTimer = null;
-        cult.Comp.BreachTimer = null;
-    }
 
     [SubscribeLocalEvent]
     private void OnAssociatedShutdown(Entity<CosmicCultAssociatedRuleComponent> ent, ref ComponentShutdown args)

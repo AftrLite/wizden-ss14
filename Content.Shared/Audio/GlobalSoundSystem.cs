@@ -119,7 +119,8 @@ public sealed class GameGlobalSoundEvent(ResolvedSoundSpecifier specifier, Audio
 /// </summary>
 public enum StationEventMusicType : byte
 {
-    Nuke
+    Nuke,
+    CosmicCult,
 }
 
 /// <summary>

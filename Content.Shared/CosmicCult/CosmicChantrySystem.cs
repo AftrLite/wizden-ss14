@@ -1,8 +1,10 @@
 using Content.Shared.Antag;
+using Content.Shared.Audio;
 using Content.Shared.Chat;
 using Content.Shared.CosmicCult.Components;
 using Content.Shared.DoAfter;
 using Content.Shared.Mind;
+using Content.Shared.Pinpointer;
 using Content.Shared.Popups;
 using Content.Shared.Roles;
 using Content.Shared.Storage.EntitySystems;
@@ -10,6 +12,7 @@ using Robust.Shared.Audio.Systems;
 using Robust.Shared.Containers;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
+using Robust.Shared.Utility;
 
 namespace Content.Shared.CosmicCult;
 public sealed partial class CosmicChantrySystem : EntitySystem
@@ -18,7 +21,7 @@ public sealed partial class CosmicChantrySystem : EntitySystem
 
     [Dependency] private AntagSelectionSystem _antag = default!;
     [Dependency] private SharedChatSystem _chatSystem = default!;
-    // [Dependency] private GlobalSoundSystem _sound = default!; // TODO: COSMIC CULT - SOUND
+    [Dependency] private GlobalSoundSystem _sound = default!;
     [Dependency] private SharedAppearanceSystem _appearance = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SharedContainerSystem _container = default!;
@@ -26,7 +29,7 @@ public sealed partial class CosmicChantrySystem : EntitySystem
     [Dependency] private SharedMindSystem _mind = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private SharedRoleSystem _role = default!;
-    // [Dependency] private NavMapSystem _navMap = default!; // TODO: COSMIC CULT - NAVMAP
+    [Dependency] private NavMapSystem _navMap = default!;
 
     /// <summary>
     /// Mind role to add to colossi.
@@ -66,16 +69,16 @@ public sealed partial class CosmicChantrySystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnChantryStarted(Entity<CosmicChantryComponent> ent, ref ComponentInit args)
     {
-        // var indicatedLocation = FormattedMessage.RemoveMarkupOrThrow(_navMap.GetNearestBeaconString((ent, Transform(ent)))); // TODO: COSMIC CULT - NAVMAP
+        var indicatedLocation = FormattedMessage.RemoveMarkupOrThrow(_navMap.GetNearestBeaconString((ent, Transform(ent))));
         var comp = ent.Comp;
 
         comp.SpawnTimer = _timing.CurTime + comp.SpawningTime;
 
-        // _sound.PlayGlobalOnStation(ent, _audio.ResolveSound(comp.ChantryAlarm)); // TODO: COSMIC CULT - SOUND
-        // _chatSystem.DispatchStationAnnouncement(ent,
-        // Loc.GetString("cosmiccult-chantry-location", ("location", indicatedLocation)),
-        // null, false, null,
-        // Color.FromHex("#cae8e8")); // TODO: COSMIC CULT - NAVMAP
+        _sound.PlayGlobalOnStation(ent, _audio.ResolveSound(comp.ChantryAlarm));
+        _chatSystem.DispatchStationAnnouncement(ent,
+        Loc.GetString("cosmiccult-chantry-location", ("location", indicatedLocation)),
+        null, false, null,
+        Color.FromHex("#cae8e8"));
 
         if (_mind.TryGetMind(comp.InternalVictim, out _, out var mind))
             mind.PreventGhosting = true;
@@ -104,7 +107,7 @@ public sealed partial class CosmicChantrySystem : EntitySystem
         // _mind.TryAddObjective(mindEnt, mind, "CosmicFinalityObjective"); // TODO: COSMIC CULT - OBJECTIVES
         _role.MindAddRole(mindEnt, MindRole, mind, true);
         _antag.SendBriefing(colossus, Loc.GetString("cosmiccult-silicon-colossus-briefing"), Color.FromHex("#4cabb3"), null);
-        Spawn(ent.Comp.SpawnVfx, tgtpos);
+        SpawnAtPosition(ent.Comp.SpawnVfx, tgtpos);
         QueueDel(ent.Comp.InternalVictim);
         QueueDel(ent);
     }

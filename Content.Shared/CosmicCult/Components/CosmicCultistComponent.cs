@@ -17,7 +17,7 @@ public sealed partial class CosmicCultistComponent : Component
     /// The status icon prototype displayed for cosmic cultists.
     /// </summary>
     [DataField]
-    public ProtoId<FactionIconPrototype> StatusIcon = "CosmicCultFaction";
+    public ProtoId<StatusIconPrototype> StatusIcon = "CosmicCultFaction";
 
     /// <summary>
     /// The required amount of personal progress a cultist needs to gain their next Influence.
