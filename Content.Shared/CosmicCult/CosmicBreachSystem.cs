@@ -201,4 +201,3 @@ public sealed partial class CosmicBreachSystem : EntitySystem
         }
     }
 }
-
