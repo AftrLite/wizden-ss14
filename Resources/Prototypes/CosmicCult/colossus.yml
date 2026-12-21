@@ -71,13 +71,18 @@
   - type: WarpPoint
     follow: true
   - type: Body
+  - type: Vocal
+    wilhelmProbability: 0
+    emoteAction: null
   - type: Emoting
   - type: Speech
     speechSounds: ColossusSpeech
-    speechVerb: Robotic
-    allowedEmotes: []
-#  - type: TypingIndicator
-#    proto: CosmicTyping
+    speechVerb: ColossusVerb
+    allowedEmotes: ['ColossusAccent']
+  - type: ReplacementAccent
+    accent: ColossusAccent
+  - type: TypingIndicator
+    proto: CosmicTyping
   - type: Grammar
     attributes:
       proper: true
@@ -217,8 +222,8 @@
   components:
   - type: RandomMetadata
     nameSegments:
-    - ColossusNames
-    - ColossusTitles
+    - DatasetCosmicColossusNames
+    - DatasetCosmicColossusTitles
     nameFormat: name-format-colossus
   - type: MobThresholds
     thresholds:
@@ -234,6 +239,26 @@
     path: /Audio/Cosmic/colossus-ask.ogg
   exclaimSound:
     path: /Audio/Cosmic/colossus-exclaim.ogg
+
+- type: speechVerb
+  id: ColossusVerb
+  name: chat-speech-verb-name-colossus
+  speechVerbStrings:
+  - chat-speech-verb-colossus-1
+  - chat-speech-verb-colossus-2
+  - chat-speech-verb-colossus-3
+  - chat-speech-verb-colossus-4
+  - chat-speech-verb-colossus-5
+
+- type: accent
+  id: ColossusAccent
+  fullReplacements:
+  - accent-words-colossus-1
+  - accent-words-colossus-2
+  - accent-words-colossus-3
+  - accent-words-colossus-4
+  - accent-words-colossus-5
+  - accent-words-colossus-6
 
 - type: entity
   categories: [ HideSpawnMenu ]
@@ -260,6 +285,7 @@
     snap:
     - Wall
   components:
+  - type: AnimationPlayer
   - type: EffectVisuals
   - type: TimedDespawn
     lifetime: 0.6
@@ -286,6 +312,7 @@
     snap:
     - Wall
   components:
+  - type: AnimationPlayer
   - type: EffectVisuals
   - type: Sprite
     noRot: true
@@ -298,7 +325,7 @@
     noRot: true
     anchored: true
   - type: TimedDespawn
-    lifetime: 1
+    lifetime: 0.85
   - type: Physics
     bodyType: Static
   - type: Fixtures
