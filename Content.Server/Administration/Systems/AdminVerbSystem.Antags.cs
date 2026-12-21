@@ -185,20 +185,20 @@ public sealed partial class AdminVerbSystem
         };
         args.Verbs.Add(changeling);
 
-        var cosmicCultistName = Loc.GetString("admin-verb-text-make-head-rev");
+        var cosmicCultistName = Loc.GetString("admin-verb-text-make-cosmic-cultist");
         Verb cosmicCultist = new()
         {
-            Text = headRevName,
+            Text = cosmicCultistName,
             Category = VerbCategory.Antag,
-            Icon = new SpriteSpecifier.Rsi(new("/Textures/Interface/Misc/job_icons.rsi"), "HeadRevolutionary"),
+            Icon = new SpriteSpecifier.Rsi(new ResPath("/Textures/Interface/Misc/cosmic-icon.rsi"), "icon"),
             Act = () =>
             {
-                _antag.ForceMakeAntag<RevolutionaryRuleComponent>(targetPlayer, RevsRule, RevsSpec);
+                _antag.ForceMakeAntag<CosmicCultRuleComponent>(targetPlayer, CosmicCultRule, CosmicSpec);
             },
             Impact = LogImpact.High,
-            Message = string.Join(": ", headRevName, Loc.GetString("admin-verb-make-head-rev")),
+            Message = string.Join(": ", cosmicCultistName, Loc.GetString("admin-verb-make-cosmic-cultist")),
         };
-        args.Verbs.Add(headRev);
+        args.Verbs.Add(cosmicCultist);
 
         // only humanoids can be cloned
         if (_humanoidQuery.HasComp(args.Target))
